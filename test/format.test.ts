@@ -1,7 +1,10 @@
+import type { ListV2 } from "alexa-remote2";
 import { describe, expect, it } from "vitest";
 import {
   extractGroupList,
   extractGroupMembers,
+  listDisplayName,
+  readStateResponse,
   summarizeSmartHomeDevice,
   textValue,
 } from "../src/format.ts";
@@ -50,6 +53,35 @@ describe("summarizeSmartHomeDevice", () => {
     expect(summary.name).toBe("endpoint-only");
     expect(summary.manufacturer).toBe("unknown");
     expect(summary.enabled).toBeUndefined();
+  });
+});
+
+describe("listDisplayName", () => {
+  it("falls back to the listId when name and type are missing", () => {
+    expect(listDisplayName({ listId: "list-1" } as unknown as ListV2)).toBe("list-1");
+  });
+
+  it("prefers listName and maps built-in list types", () => {
+    expect(listDisplayName({ listId: "list-2", listName: "Groceries" } as unknown as ListV2)).toBe(
+      "Groceries",
+    );
+    expect(listDisplayName({ listId: "list-3", listType: "SHOP" } as unknown as ListV2)).toBe(
+      "Shopping",
+    );
+  });
+});
+
+describe("readStateResponse", () => {
+  it("throws on an error body with no states or errors", () => {
+    expect(() =>
+      readStateResponse({ message: "Too many requests. Try again in some time." }),
+    ).toThrow("Too many requests");
+  });
+
+  it("reads deviceStates and errors arrays", () => {
+    const states = [{ name: "power", value: "ON" }];
+    const errors = [{ code: "ENDPOINT_UNREACHABLE" }];
+    expect(readStateResponse({ deviceStates: states, errors })).toEqual({ states, errors });
   });
 });
 

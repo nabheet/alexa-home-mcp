@@ -50,6 +50,13 @@ describe("sanitizeErrorMessage", () => {
     expect(result).not.toContain("fake-refresh");
   });
 
+  it("redacts unquoted values with spaces to the end of the line", () => {
+    const result = sanitizeErrorMessage("device_private_key: aa bb cc\ntrailing text");
+    expect(result).not.toContain("aa bb cc");
+    expect(result).not.toContain("bb");
+    expect(result).toContain("trailing text");
+  });
+
   it("caps long messages at 600 characters plus an ellipsis", () => {
     const result = sanitizeErrorMessage("a".repeat(700));
     expect(result.length).toBe(603);

@@ -16,7 +16,7 @@ Usage:
 Environment:
   ALEXA_MCP_DATA_DIR    Session directory (default ~/.config/alexa-home-mcp)
   ALEXA_MCP_STOREFRONT  Amazon storefront (default amazon.com)
-  ALEXA_MCP_LOCALE      Locale (default: system locale)
+  ALEXA_MCP_LOCALE      Locale (default: system locale, else en-US)
   ALEXA_MCP_LOGIN_PORT  Login proxy port (default 3457)
   ALEXA_MCP_READ_ONLY   Set to 1 to register read-only tools only
 `;

@@ -77,7 +77,8 @@ export function builtinListName(listType: string | undefined): string {
 }
 
 export function listDisplayName(list: ListV2): string {
-  return asString(list.listName) ?? builtinListName(list.listType) ?? list.listId;
+  const name = asString(list.listName) ?? asString(builtinListName(list.listType));
+  return name ?? list.listId;
 }
 
 export function listActiveCount(list: ListV2): number | undefined {
@@ -183,6 +184,25 @@ export function describeStateError(entry: unknown): string {
   const code = asString(record.code) ?? "ERROR";
   const message = asString(record.message);
   return `${entityId}: ${code}${message ? ` (${message})` : ""}`;
+}
+
+export interface StateResponse {
+  states: unknown[];
+  errors: unknown[];
+}
+
+export function readStateResponse(response: unknown): StateResponse {
+  if (Array.isArray(response)) {
+    return { states: response, errors: [] };
+  }
+  const record = asRecord(response);
+  const states = Array.isArray(record.deviceStates) ? record.deviceStates : [];
+  const errors = Array.isArray(record.errors) ? record.errors : [];
+  const message = asString(record.message);
+  if (message !== undefined && states.length === 0 && errors.length === 0) {
+    throw new Error(message);
+  }
+  return { states, errors };
 }
 
 export function describeTrigger(trigger: unknown): string {
