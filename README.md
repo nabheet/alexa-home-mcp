@@ -20,14 +20,14 @@ Technologies, Inc.
 
 Add the server to your MCP client configuration. Most clients read an
 `mcpServers` object from their own config file; restart the client after
-saving it. Pin the version you reviewed, and change the pin to upgrade.
+saving it.
 
 ```json
 {
   "mcpServers": {
     "alexa": {
       "command": "npx",
-      "args": ["--prefer-offline", "-y", "alexa-home-mcp@0.0.4", "serve"]
+      "args": ["--prefer-offline", "-y", "alexa-home-mcp@latest", "serve"]
     }
   }
 }
@@ -36,7 +36,7 @@ saving it. Pin the version you reviewed, and change the pin to upgrade.
 Then sign in once. This starts a login proxy on `127.0.0.1:3457`:
 
 ```bash
-npx --prefer-offline -y alexa-home-mcp@0.0.4 auth
+npx --prefer-offline -y alexa-home-mcp@latest auth
 ```
 
 The command prints a URL. Open it in a browser on this machine, sign in to
