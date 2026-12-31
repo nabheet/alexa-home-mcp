@@ -1,6 +1,7 @@
 import type { ListV2 } from "alexa-remote2";
 import { describe, expect, it } from "vitest";
 import {
+  capText,
   extractGroupList,
   extractGroupMembers,
   listDisplayName,
@@ -82,6 +83,33 @@ describe("readStateResponse", () => {
     const states = [{ name: "power", value: "ON" }];
     const errors = [{ code: "ENDPOINT_UNREACHABLE" }];
     expect(readStateResponse({ deviceStates: states, errors })).toEqual({ states, errors });
+  });
+
+  it("accepts a valid empty response", () => {
+    expect(readStateResponse({ deviceStates: [], errors: [] })).toEqual({ states: [], errors: [] });
+  });
+
+  it("rejects an unrecognized response shape", () => {
+    expect(() => readStateResponse({ result: {} })).toThrow("Unexpected state response");
+  });
+
+  it("still throws an error message carried with empty arrays", () => {
+    expect(() => readStateResponse({ deviceStates: [], message: "Session expired" })).toThrow(
+      "Session expired",
+    );
+  });
+});
+
+describe("capText", () => {
+  it("leaves text at the limit unchanged", () => {
+    const text = "x".repeat(4000);
+    expect(capText(text)).toBe(text);
+  });
+
+  it("stays within the limit after appending the truncation marker", () => {
+    const capped = capText("x".repeat(4001));
+    expect(capped.length).toBeLessThanOrEqual(4000);
+    expect(capped.endsWith("\n... (truncated)")).toBe(true);
   });
 });
 
