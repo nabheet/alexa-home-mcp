@@ -1,0 +1,51 @@
+# AGENTS.md
+
+Model Context Protocol (MCP) server for Amazon Echo and Alexa smart home devices
+built on `alexa-remote2`. Global OpenCode rules apply in addition to this file.
+
+## Layout
+
+- `src/cli.ts`: command line entry; `src/cli-main.ts`: argument parsing and command dispatch.
+- `src/server.ts`: MCP tool registration and output formatting.
+- `src/alexa-client.ts`: `alexa-remote2` session startup, callbacks, and exact-name lookups.
+- `src/auth.ts`: interactive login through the `alexa-remote2` login proxy.
+- `src/session.ts`, `src/settings.ts`: session file storage and environment settings.
+- `src/format.ts`, `src/errors.ts`: compact text formatting and error redaction.
+- `test/*.test.ts`: vitest suite; no Amazon account or network access.
+
+## Commands
+
+Node 22 or newer (GitHub Actions uses 24). Continuous integration (CI) runs:
+
+```bash
+npm ci
+npm run typecheck
+npm run lint
+npm test
+npm run build
+node dist/cli.js --version
+```
+
+`npm run build` compiles `src/` to `dist/`. `dist/cli.js` is the package entry.
+`npm run check` runs typecheck, lint, and tests.
+
+## Traps
+
+- `alexa-remote2` is the only source for the Amazon protocol. Confirm method
+  signatures in `node_modules/alexa-remote2/build/esm/alexa-remote.d.ts` before
+  using a method; response shapes are loosely typed and formatted defensively.
+- Session storage is `session.json` (mode 0600) plus `session.json.bak` in
+  `ALEXA_MCP_DATA_DIR`. Never log, print, or include session fields in errors.
+  Do not pass the library `logger` option; it logs cookies and registration data.
+- An incomplete registration must never overwrite a complete session.
+- In `serve`, stdout is the MCP transport. Write logs and errors to stderr only.
+- Read-only tools carry `readOnlyHint: true`. Write tools carry
+  `readOnlyHint: false` and `destructiveHint: false`. No tool deletes devices,
+  groups, routines, or lists.
+- `ALEXA_MCP_READ_ONLY=1` registers only read-only tools.
+- Tests use the in-memory MCP transport and temporary data directories; they
+  must not contact Amazon.
+- CI is the npm-server template from `mcp-valet`; keep
+  `.github/workflows/ci.yml` identical except the package name and
+  `INERT_DEVDEPS`, and update the README "Releases (maintainers)" section when
+  the workflow changes.
