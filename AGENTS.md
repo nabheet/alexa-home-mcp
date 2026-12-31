@@ -43,6 +43,9 @@ node dist/cli.js --version
 - Session storage is `session.json` (mode 0600) plus `session.json.bak` in
   `ALEXA_MCP_DATA_DIR`. Never log, print, or include session fields in errors.
   Do not pass the library `logger` option; it logs cookies and registration data.
+- List items page through the v2 `items/fetch` endpoint (100 per page plus
+  `nextToken`, contract from `cli-anything-alexa` `lists.py` checked 2026-12-31);
+  `alexa-remote2` `getListItemsV2` requests one page only.
 - An incomplete registration must never overwrite a complete session.
 - In `serve`, stdout is the MCP transport. Write logs and errors to stderr only.
 - Read-only tools carry `readOnlyHint: true`. Write tools carry

@@ -229,25 +229,6 @@ describe("alexa_list_remove_item", () => {
     expect(deleted).toEqual(["i-1", "i-2"]);
   });
 
-  it("refuses to match a list at the 200 item scan limit", async () => {
-    const items = Array.from({ length: 200 }, (_, index) => ({
-      itemId: `i-${index}`,
-      itemName: `item-${index}`,
-      version: 1,
-      itemStatus: "ACTIVE",
-    }));
-    const list = fakeList(items);
-    const result = await callWithFake(list.fake, "alexa_list_remove_item", {
-      list: "grocery",
-      item: "milk",
-    });
-    expect(result.isError).toBe(true);
-    expect(textOf(result)).toBe(
-      'List "grocery" has 200 or more items; matching covers only the first 200. Change this list in the Alexa app.',
-    );
-    expect(list.deleted).toEqual([]);
-  });
-
   it("errors before deleting when the list name is unknown", async () => {
     const fake = {
       resolveList: async () => {
@@ -362,23 +343,24 @@ describe("alexa_list_update_item", () => {
     expect(list.items[0].itemStatus).toBe("COMPLETE");
   });
 
-  it("refuses to match a list at the 200 item scan limit", async () => {
-    const items = Array.from({ length: 200 }, (_, index) => ({
+  it("updates an item past item 200", async () => {
+    const items = Array.from({ length: 250 }, (_, index) => ({
       itemId: `i-${index}`,
       itemName: `item-${index}`,
       version: 1,
       itemStatus: "ACTIVE",
     }));
+    items.push({ itemId: "i-milk", itemName: "milk", version: 7, itemStatus: "ACTIVE" });
     const list = fakeList(items);
     const result = await callWithFake(list.fake, "alexa_list_update_item", {
       list: "grocery",
       item: "milk",
       completed: true,
     });
-    expect(result.isError).toBe(true);
-    expect(textOf(result)).toBe(
-      'List "grocery" has 200 or more items; matching covers only the first 200. Change this list in the Alexa app.',
-    );
-    expect(list.updated).toEqual([]);
+    expect(result.isError).toBeUndefined();
+    expect(textOf(result)).toBe('Updated "milk" in grocery: marked complete.');
+    expect(list.updated).toEqual([
+      { itemId: "i-milk", options: { value: "milk", version: 7, completed: true } },
+    ]);
   });
 });
