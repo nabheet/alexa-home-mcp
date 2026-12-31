@@ -26,10 +26,13 @@ const WRITE_TOOLS = [
   "alexa_echo_set_dnd",
   "alexa_routines_run",
   "alexa_list_add_item",
+  "alexa_list_update_item",
   "alexa_voice_announce",
   "alexa_voice_speak_ssml",
   "alexa_voice_text_command",
 ];
+
+const DESTRUCTIVE_TOOLS = ["alexa_list_remove_item"];
 
 let dataDir = "";
 
@@ -71,7 +74,7 @@ describe("server tool registration", () => {
     await withServer(settingsFor(), async (client) => {
       const { tools } = await client.listTools();
       const names = tools.map((tool) => tool.name).sort();
-      expect(names).toEqual([...READ_ONLY_TOOLS, ...WRITE_TOOLS].sort());
+      expect(names).toEqual([...READ_ONLY_TOOLS, ...WRITE_TOOLS, ...DESTRUCTIVE_TOOLS].sort());
       for (const tool of tools) {
         expect(tool.description).toBeTruthy();
         const annotations = tool.annotations;
@@ -80,16 +83,19 @@ describe("server tool registration", () => {
           expect(annotations?.readOnlyHint).toBe(true);
         } else {
           expect(annotations?.readOnlyHint).toBe(false);
-          expect(annotations?.destructiveHint).toBe(false);
+          expect(annotations?.destructiveHint).toBe(DESTRUCTIVE_TOOLS.includes(tool.name));
         }
       }
     });
   });
 
-  it("registers no delete tools", async () => {
+  it("registers destructive delete tools only for list items", async () => {
     await withServer(settingsFor(), async (client) => {
       const { tools } = await client.listTools();
       for (const tool of tools) {
+        if (DESTRUCTIVE_TOOLS.includes(tool.name)) {
+          continue;
+        }
         expect(tool.name).not.toMatch(/delete|remove|destroy/);
       }
     });
