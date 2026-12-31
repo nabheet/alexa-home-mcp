@@ -55,7 +55,11 @@ function parseTime(value: string | number, label: string): number {
     throw new Error(`${label} must not be empty.`);
   }
   if (/^\d+$/.test(trimmed)) {
-    return Number(trimmed);
+    const num = Number(trimmed);
+    if (!Number.isFinite(num) || num <= 0) {
+      throw new Error(`${label} must be a positive Unix time in milliseconds.`);
+    }
+    return num;
   }
   const parsed = Date.parse(trimmed);
   if (Number.isNaN(parsed)) {
@@ -596,9 +600,10 @@ async function pickEcho(client: AlexaClient, device: string | undefined): Promis
   }
   const echo =
     devices.find((device) => device.online && device.deviceFamily === "ECHO") ??
-    devices.find((device) => device.deviceFamily === "ECHO") ??
-    devices.find((device) => device.online) ??
-    devices[0];
+    devices.find((device) => device.deviceFamily === "ECHO");
+  if (!echo) {
+    throw new Error("No Echo devices found on the account.");
+  }
   return echo;
 }
 
