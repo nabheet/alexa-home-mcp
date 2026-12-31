@@ -34,6 +34,11 @@ node dist/cli.js --version
 - `alexa-remote2` is the only source for the Amazon protocol. Confirm method
   signatures in `node_modules/alexa-remote2/build/esm/alexa-remote.d.ts` before
   using a method; response shapes are loosely typed and formatted defensively.
+  Live shape check (2026-12-31): smart home devices are GraphQL endpoints
+  (`legacyAppliance`, `displayCategories.primary.value`,
+  `manufacturer.value.text`, `isEnabled`/`enablement`); the groups response key
+  is `applianceGroups`; state responses carry `deviceStates` and `errors`.
+  After sign-in, smoke every read tool over the MCP server before release.
 - Session storage is `session.json` (mode 0600) plus `session.json.bak` in
   `ALEXA_MCP_DATA_DIR`. Never log, print, or include session fields in errors.
   Do not pass the library `logger` option; it logs cookies and registration data.
