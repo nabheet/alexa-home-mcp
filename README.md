@@ -2,7 +2,7 @@
 
 Model Context Protocol (MCP) server that lets MCP clients read and control
 Amazon Echo devices and the smart home devices Alexa controls, for Alexa owners
-using an MCP-capable AI client. Run it with
+using an MCP-capable artificial intelligence (AI) client. Run it with
 `npx --prefer-offline -y alexa-home-mcp@latest serve`. It wraps the public typed
 API of `alexa-remote2` for Amazon login, device registration, and signed API
 calls, and adds the MCP tool surface, session storage, settings, output
@@ -39,19 +39,18 @@ client configuration:
 npx --prefer-offline -y alexa-home-mcp@latest auth
 ```
 
-The command starts the `alexa-remote2` login proxy on
-`http://127.0.0.1:3457/` by default, or the port set in `ALEXA_MCP_LOGIN_PORT`,
-and prints that URL. Open the URL in a browser, sign in to Amazon, and wait for
-the command to report that the session was saved. Use a device without the Alexa
-app installed if the proxy page redirects into the app.
+The login proxy uses port 3457 by default. Set `ALEXA_MCP_LOGIN_PORT` to use
+another port. The command prints the URL to open; open it in a browser, sign in
+to Amazon, and wait for the command to report that the session was saved. Use a
+device without the Alexa app installed if the proxy page redirects into the app.
 
 The session is stored in `session.json` in the data directory with mode 0600.
 The previous copy is kept as `session.json.bak`, and writes replace the file
 atomically. The session file contains Amazon cookies and the device registration;
 treat it as a credential and never share it. Refreshed registrations are written
-back automatically: `alexa-remote2` 9.0.0 refreshes a registration older than 24
-hours on startup and, in `serve` mode, on a 4-day timer while the server runs.
-An incomplete registration never replaces a complete one.
+back automatically: `alexa-remote2` refreshes a saved registration on startup
+and, in `serve` mode, on a 4-day timer while the server runs. An incomplete
+registration never replaces a complete one.
 
 ## CLI
 
@@ -89,9 +88,9 @@ is never returned.
 
 Read-only tools carry `readOnlyHint: true`. Write tools carry
 `readOnlyHint: false` and `destructiveHint: false`. No typed tool deletes devices,
-groups, routines, or lists. `alexa_voice_text_command` and `alexa_routines_run`
-send free text or routines to Alexa, which can act on any voice command, so they
-are not covered by that statement.
+groups, routines, or lists. `alexa_voice_text_command` sends free text to Alexa
+and `alexa_routines_run` runs a named routine resolved on the server; either can
+cause side effects, so they are not covered by that statement.
 
 ### Read-only
 
@@ -162,9 +161,10 @@ anything you rely on.
 
 npm trusted publishing is configured for `nabheet/alexa-home-mcp` with <!-- pii-allow -->
 workflow `ci.yml` and **Allow npm publish**. The package was bootstrapped with
-an interactive `0.0.1` publish; CI publishes every later release. When this
-package was bootstrapped, `0.0.1` landed in npm's staged queue behind a
-`0.0.0-stage` placeholder and needed approval with 2FA before going live
+an interactive `0.0.1` publish; CI publishes every later release. New packages
+published interactively can land in npm's staged queue behind a `0.0.0-stage`
+placeholder and need approval with two-factor authentication (2FA) before going
+live
 (npm Docs, "Staged publishing for npm packages", checked 2026-12-31:
 <https://docs.npmjs.com/staged-publishing>). npm validates the calling
 workflow's filename, and an existing trusted publisher connection cannot be

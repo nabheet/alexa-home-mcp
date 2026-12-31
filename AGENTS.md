@@ -47,8 +47,9 @@ node dist/cli.js --version
 - In `serve`, stdout is the MCP transport. Write logs and errors to stderr only.
 - Read-only tools carry `readOnlyHint: true`. Write tools carry
   `readOnlyHint: false` and `destructiveHint: false`. No typed tool deletes
-  devices, groups, routines, or lists; `alexa_voice_text_command` and
-  `alexa_routines_run` can still act on any voice command.
+  devices, groups, routines, or lists; `alexa_voice_text_command` sends free
+  text to Alexa and `alexa_routines_run` runs a named routine, so either can
+  cause side effects.
 - `ALEXA_MCP_READ_ONLY=1` registers only read-only tools.
 - Tests use the in-memory MCP transport and temporary data directories; they
   must not contact Amazon.
