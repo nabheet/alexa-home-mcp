@@ -55,5 +55,4 @@ node dist/cli.js --version
   must not contact Amazon.
 - CI is the npm-server template from `mcp-valet`; keep
   `.github/workflows/ci.yml` identical except the package name and
-  `INERT_DEVDEPS`, and update the README "Releases (maintainers)" section when
-  the workflow changes.
+  `INERT_DEVDEPS`, and update `RELEASING.md` when the workflow changes.

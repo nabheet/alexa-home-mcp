@@ -7,7 +7,9 @@ export function capText(text: string, max = MAX_OUTPUT_CHARS): string {
   if (trimmed.length <= max) {
     return trimmed;
   }
-  return `${trimmed.slice(0, max)}\n... (truncated)`;
+  const marker = "\n... (truncated)";
+  const room = Math.max(0, max - marker.length);
+  return `${trimmed.slice(0, room)}${marker}`;
 }
 
 export function asRecord(value: unknown): Record<string, unknown> {
@@ -196,9 +198,17 @@ export function readStateResponse(response: unknown): StateResponse {
     return { states: response, errors: [] };
   }
   const record = asRecord(response);
-  const states = Array.isArray(record.deviceStates) ? record.deviceStates : [];
-  const errors = Array.isArray(record.errors) ? record.errors : [];
+  const hasStates = Array.isArray(record.deviceStates);
+  const hasErrors = Array.isArray(record.errors);
   const message = asString(record.message);
+  if (!hasStates && !hasErrors) {
+    if (message !== undefined) {
+      throw new Error(message);
+    }
+    throw new Error("Unexpected state response from Alexa.");
+  }
+  const states = hasStates ? (record.deviceStates as unknown[]) : [];
+  const errors = hasErrors ? (record.errors as unknown[]) : [];
   if (message !== undefined && states.length === 0 && errors.length === 0) {
     throw new Error(message);
   }
