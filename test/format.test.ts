@@ -4,6 +4,7 @@ import {
   extractGroupList,
   extractGroupMembers,
   listDisplayName,
+  readStateResponse,
   summarizeSmartHomeDevice,
   textValue,
 } from "../src/format.ts";
@@ -67,6 +68,20 @@ describe("listDisplayName", () => {
     expect(listDisplayName({ listId: "list-3", listType: "SHOP" } as unknown as ListV2)).toBe(
       "Shopping",
     );
+  });
+});
+
+describe("readStateResponse", () => {
+  it("throws on an error body with no states or errors", () => {
+    expect(() =>
+      readStateResponse({ message: "Too many requests. Try again in some time." }),
+    ).toThrow("Too many requests");
+  });
+
+  it("reads deviceStates and errors arrays", () => {
+    const states = [{ name: "power", value: "ON" }];
+    const errors = [{ code: "ENDPOINT_UNREACHABLE" }];
+    expect(readStateResponse({ deviceStates: states, errors })).toEqual({ states, errors });
   });
 });
 

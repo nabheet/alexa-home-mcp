@@ -186,6 +186,25 @@ export function describeStateError(entry: unknown): string {
   return `${entityId}: ${code}${message ? ` (${message})` : ""}`;
 }
 
+export interface StateResponse {
+  states: unknown[];
+  errors: unknown[];
+}
+
+export function readStateResponse(response: unknown): StateResponse {
+  if (Array.isArray(response)) {
+    return { states: response, errors: [] };
+  }
+  const record = asRecord(response);
+  const states = Array.isArray(record.deviceStates) ? record.deviceStates : [];
+  const errors = Array.isArray(record.errors) ? record.errors : [];
+  const message = asString(record.message);
+  if (message !== undefined && states.length === 0 && errors.length === 0) {
+    throw new Error(message);
+  }
+  return { states, errors };
+}
+
 export function describeTrigger(trigger: unknown): string {
   const record = asRecord(trigger);
   const payload = asRecord(record.payload);

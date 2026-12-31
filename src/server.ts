@@ -17,6 +17,7 @@ import {
   formatValue,
   listActiveCount,
   listDisplayName,
+  readStateResponse,
   summarizeSmartHomeDevice,
 } from "./format.ts";
 import type { Settings } from "./settings.ts";
@@ -197,13 +198,7 @@ export function createServer(
       runTool(args, async (input) => {
         const entityType = input.entityType ?? "APPLIANCE";
         const response = await client.queryState(input.ids, entityType);
-        const record = asRecord(response);
-        const states = Array.isArray(response)
-          ? response
-          : Array.isArray(record.deviceStates)
-            ? record.deviceStates
-            : [];
-        const errors = Array.isArray(record.errors) ? record.errors : [];
+        const { states, errors } = readStateResponse(response);
         const lines = [
           ...states.map(describeStateEntry),
           ...errors.map((entry) => `error: ${describeStateError(entry)}`),
@@ -599,7 +594,12 @@ async function pickEcho(client: AlexaClient, device: string | undefined): Promis
   if (devices.length === 0) {
     throw new Error("No Echo devices found on the account.");
   }
-  return devices[0];
+  const echo =
+    devices.find((device) => device.online && device.deviceFamily === "ECHO") ??
+    devices.find((device) => device.deviceFamily === "ECHO") ??
+    devices.find((device) => device.online) ??
+    devices[0];
+  return echo;
 }
 
 function runtimeName(routine: AutomationRoutine): string {
