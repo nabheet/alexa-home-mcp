@@ -81,7 +81,7 @@ names. Output is compact plain text, capped at 4000 characters per response.
 | `alexa_home_list_groups`   | read   | Smart home groups and their members                   |
 | `alexa_routines_list`      | read   | Routines with automationId, status, triggers, actions |
 | `alexa_lists_list`         | read   | Alexa lists with IDs and active item counts           |
-| `alexa_list_read_items`    | read   | Items of a list matched by exact name or listId       |
+| `alexa_list_read_items`    | read   | List items with added time, by name or listId         |
 | `alexa_voice_history`      | read   | Voice history for a time window, optionally by device |
 | `alexa_echo_set_volume`    | write  | Set an Echo volume from 0 to 100                      |
 | `alexa_echo_set_dnd`       | write  | Enable or disable Do Not Disturb on an Echo           |
