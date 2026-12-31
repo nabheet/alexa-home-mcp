@@ -281,6 +281,22 @@ export class AlexaClient {
     await invoke<unknown>((callback) => remote.addListItem(listId, { value }, callback));
   }
 
+  async updateListItem(
+    listId: string,
+    itemId: string,
+    options: { value: string; version: number; completed?: boolean },
+  ): Promise<void> {
+    const remote = await this.getRemote();
+    await invoke<unknown>((callback) => remote.updateListItem(listId, itemId, options, callback));
+  }
+
+  async deleteListItem(listId: string, itemId: string, version: number): Promise<void> {
+    const remote = await this.getRemote();
+    await invoke<unknown>((callback) =>
+      remote.deleteListItem(listId, itemId, { version }, callback),
+    );
+  }
+
   async getHistory(options: GetCustomerHistoryRecordsOptions): Promise<CustomerHistoryEntry[]> {
     const remote = await this.getRemote();
     const entries = await invoke<CustomerHistoryEntry[]>((callback) =>
