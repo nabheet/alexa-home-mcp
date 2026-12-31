@@ -29,8 +29,16 @@ export function textValue(value: unknown): string | undefined {
   if (direct !== undefined) {
     return direct;
   }
+  if (typeof value !== "object" || value === null) {
+    return undefined;
+  }
   const record = asRecord(value);
-  return asString(record.text) ?? textValue(record.value);
+  const text = asString(record.text);
+  if (text !== undefined) {
+    return text;
+  }
+  const nested = record.value;
+  return nested === undefined || nested === value ? undefined : textValue(nested);
 }
 
 export function formatValue(value: unknown): string {
@@ -232,7 +240,7 @@ export function extractGroupList(result: unknown): unknown[] {
     return result;
   }
   const record = asRecord(result);
-  for (const key of ["groups", "groupList", "smarthomeGroups", "items"]) {
+  for (const key of ["applianceGroups", "groups", "groupList", "smarthomeGroups", "items"]) {
     const value = record[key];
     if (Array.isArray(value)) {
       return value;
