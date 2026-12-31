@@ -100,6 +100,20 @@ describe("session storage", () => {
     expect(await readdir(dir)).toEqual([SESSION_FILE]);
   });
 
+  it("keeps the existing session when a write fails", async () => {
+    await saveSession(dir, fakeRegistration());
+    const before = await readFile(join(dir, SESSION_FILE), "utf8");
+    await chmod(dir, 0o500);
+    try {
+      await expect(
+        saveSession(dir, fakeRegistration({ refreshToken: "new-refresh-token" })),
+      ).rejects.toBeInstanceOf(SessionError);
+    } finally {
+      await chmod(dir, 0o700);
+    }
+    expect(await readFile(join(dir, SESSION_FILE), "utf8")).toBe(before);
+  });
+
   it("rejects an incomplete session file on load", async () => {
     const payload = { version: 1, savedAt: "2026-01-01T00:00:00.000Z", registration: { csrf: "" } };
     await writeFile(join(dir, SESSION_FILE), JSON.stringify(payload));

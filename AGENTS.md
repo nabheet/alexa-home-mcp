@@ -1,7 +1,7 @@
 # AGENTS.md
 
 Model Context Protocol (MCP) server for Amazon Echo and Alexa smart home devices
-built on `alexa-remote2`. Global OpenCode rules apply in addition to this file.
+built on `alexa-remote2`.
 
 ## Layout
 
@@ -11,6 +11,7 @@ built on `alexa-remote2`. Global OpenCode rules apply in addition to this file.
 - `src/auth.ts`: interactive login through the `alexa-remote2` login proxy.
 - `src/session.ts`, `src/settings.ts`: session file storage and environment settings.
 - `src/format.ts`, `src/errors.ts`: compact text formatting and error redaction.
+- `src/version.ts`: reads the package version from `package.json`.
 - `test/*.test.ts`: vitest suite; no Amazon account or network access.
 
 ## Commands
@@ -45,8 +46,10 @@ node dist/cli.js --version
 - An incomplete registration must never overwrite a complete session.
 - In `serve`, stdout is the MCP transport. Write logs and errors to stderr only.
 - Read-only tools carry `readOnlyHint: true`. Write tools carry
-  `readOnlyHint: false` and `destructiveHint: false`. No tool deletes devices,
-  groups, routines, or lists.
+  `readOnlyHint: false` and `destructiveHint: false`. No typed tool deletes
+  devices, groups, routines, or lists; `alexa_voice_text_command` sends free
+  text to Alexa and `alexa_routines_run` runs a named routine, so either can
+  cause side effects.
 - `ALEXA_MCP_READ_ONLY=1` registers only read-only tools.
 - Tests use the in-memory MCP transport and temporary data directories; they
   must not contact Amazon.
