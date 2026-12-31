@@ -44,6 +44,24 @@ function echoLabel(device: DeviceInfo): string {
   return asString(device.accountName) ?? asString(device.serialNumber) ?? "(unnamed Echo)";
 }
 
+function formatAddedTime(value: unknown): string | undefined {
+  const text = typeof value === "string" ? value.trim() : "";
+  if (typeof value !== "number" && text === "") {
+    return undefined;
+  }
+  let date: Date;
+  if (typeof value === "number" || /^\d+$/.test(text)) {
+    const raw = typeof value === "number" ? value : Number(text);
+    if (!Number.isFinite(raw) || raw <= 0) {
+      return undefined;
+    }
+    date = new Date(raw < 1e12 ? raw * 1000 : raw);
+  } else {
+    date = new Date(text);
+  }
+  return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
+}
+
 function parseTime(value: string | number, label: string): number {
   if (typeof value === "number") {
     if (!Number.isFinite(value) || value <= 0) {
@@ -336,7 +354,8 @@ export function createServer(
     "alexa_list_read_items",
     {
       title: "Read list items",
-      description: "Read the items of an Alexa list. The list is matched by exact name or ID.",
+      description:
+        "Read the items of an Alexa list with the time each item was added. The list is matched by exact name or ID.",
       inputSchema: {
         list: z.string().min(1).describe("Exact list name or listId"),
         limit: z.number().int().min(1).max(200).optional().describe("Maximum items to return"),
@@ -360,7 +379,8 @@ export function createServer(
               ? ` (qty ${formatValue(item.quantity)})`
               : "";
           const note = asString(item.note);
-          return `${check} ${asString(item.itemName) ?? "(unnamed item)"}${quantity}${note ? ` — ${note}` : ""}`;
+          const added = formatAddedTime(item.createAt);
+          return `${check} ${asString(item.itemName) ?? "(unnamed item)"}${quantity}${note ? ` — ${note}` : ""}${added ? ` (added ${added})` : ""}`;
         });
         if (items.length > shown.length) {
           lines.push(`... ${items.length - shown.length} more items`);
