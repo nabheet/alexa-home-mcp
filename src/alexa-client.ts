@@ -17,6 +17,32 @@ import { isCompleteRegistration, loadSession, saveSession } from "./session.ts";
 import type { Settings } from "./settings.ts";
 
 const REQUEST_TIMEOUT_MS = 90_000;
+const LIST_PAGE_LIMIT = 100;
+const LIST_PAGE_MAX = 100;
+
+export type ListPage<Item> = { items: Item[]; nextToken?: string };
+
+export async function collectListPages<Item>(
+  fetchPage: (nextToken: string | undefined) => Promise<ListPage<Item>>,
+): Promise<Item[]> {
+  const items: Item[] = [];
+  const seenTokens = new Set<string>();
+  let token: string | undefined;
+  for (let page = 0; page < LIST_PAGE_MAX; page += 1) {
+    const result = await fetchPage(token);
+    items.push(...result.items);
+    const next = result.nextToken;
+    if (!next) {
+      return items;
+    }
+    if (seenTokens.has(next)) {
+      throw new Error("Alexa list paging returned a repeated nextToken; stopped.");
+    }
+    seenTokens.add(next);
+    token = next;
+  }
+  throw new Error(`List has more than ${LIST_PAGE_MAX * LIST_PAGE_LIMIT} items; paging stopped.`);
+}
 
 type Callback<T> = (error?: Error | null, result?: T | null) => void;
 
@@ -268,12 +294,31 @@ export class AlexaClient {
     );
   }
 
-  async getListItems(listId: string, limit: number): Promise<ListItemV2[]> {
+  async getListItems(listId: string): Promise<ListItemV2[]> {
     const remote = await this.getRemote();
-    const items = await invoke<ListItemV2[]>((callback) =>
-      remote.getListItemsV2(listId, { limit }, callback),
-    );
-    return Array.isArray(items) ? items : [];
+    return collectListPages(async (nextToken) => {
+      const payload: { itemAttributesToProject: string[]; nextToken?: string } = {
+        itemAttributesToProject: ["quantity", "note"],
+      };
+      if (nextToken) {
+        payload.nextToken = nextToken;
+      }
+      const response = await invoke<Record<string, unknown>>((callback) =>
+        remote.httpsGet(
+          `https://www.${this.settings.storefront}/alexashoppinglists/api/v2/lists/${encodeURIComponent(listId)}/items/fetch?limit=${LIST_PAGE_LIMIT}`,
+          callback,
+          { method: "POST", data: JSON.stringify(payload) },
+        ),
+      );
+      const record = asRecord(response);
+      if (!Array.isArray(record.itemInfoList)) {
+        throw new Error("Alexa list fetch returned no item list.");
+      }
+      return {
+        items: record.itemInfoList as ListItemV2[],
+        nextToken: asString(record.nextToken),
+      };
+    });
   }
 
   async addListItem(listId: string, value: string): Promise<void> {
