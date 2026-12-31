@@ -154,17 +154,17 @@ The `beta` dist-tag is advanced by three triggers:
 `beta` therefore tracks whichever build ran last, not `main`. Use `latest` for
 anything you rely on.
 
-npm trusted publishing cannot bootstrap a new package name. For the first
-publish, run `npm login` and `npm publish --access public` interactively from a
-clean `main` checkout, then configure the trusted publisher at
-`npmjs.com/package/alexa-home-mcp/access` with repository
-`nabheet/alexa-home-mcp`, workflow name `ci.yml`, and **Allow npm publish** ticked
-(new configurations allow staged publishing by default). npm validates the
-calling workflow's filename, and an existing trusted publisher connection cannot
-be edited, only deleted and recreated. A new configuration expires if it does
-not complete its first successful publish within two days; trusted publishing
-requires npm CLI 11.5.1 or newer and Node 22.14 or newer (npm Docs, "Trusted
-publishing for npm packages", checked 2026-12-30:
+npm trusted publishing is configured for `nabheet/alexa-home-mcp` with <!-- pii-allow -->
+workflow `ci.yml` and **Allow npm publish**. The package was bootstrapped with
+an interactive `0.0.1` publish; CI publishes every later release. A new package
+name published interactively can land in npm's staged queue behind a
+`0.0.0-stage` placeholder and must be approved with 2FA before it goes live
+(npm Docs, "Staged publishing for npm packages", checked 2026-12-31:
+<https://docs.npmjs.com/staged-publishing>). npm validates the calling
+workflow's filename, and an existing trusted publisher connection cannot be
+edited, only deleted and recreated; trusted publishing requires npm CLI 11.5.1
+or newer and Node 22.14 or newer (npm Docs, "Trusted publishing for npm
+packages", checked 2026-12-30:
 <https://docs.npmjs.com/trusted-publishers/>). `package.json` carries the
 matching `repository.url` required for publishing from GitHub.
 
