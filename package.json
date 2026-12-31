@@ -1,7 +1,21 @@
 {
   "name": "alexa-home-mcp",
   "version": "0.0.1",
-  "description": "MCP server for Amazon Echo and Alexa smart home control",
+  "description": "Model Context Protocol (MCP) server for Amazon Echo and Alexa smart home control",
+  "keywords": [
+    "mcp",
+    "model context protocol",
+    "mcp-server",
+    "alexa",
+    "alexa-smart-home",
+    "amazon-echo",
+    "alexa-remote",
+    "smart-home",
+    "home-automation",
+    "echo",
+    "voice-assistant",
+    "ai-agent"
+  ],
   "type": "module",
   "license": "MIT",
   "repository": {

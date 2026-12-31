@@ -131,6 +131,9 @@ export class AlexaClient {
   }
 
   async getRemote(): Promise<AlexaRemote> {
+    if (this.closed) {
+      throw new Error("Alexa client is closed.");
+    }
     if (!this.initPromise) {
       this.initPromise = this.createRemote().catch((error: unknown) => {
         this.initPromise = null;

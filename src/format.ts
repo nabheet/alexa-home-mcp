@@ -77,7 +77,8 @@ export function builtinListName(listType: string | undefined): string {
 }
 
 export function listDisplayName(list: ListV2): string {
-  return asString(list.listName) ?? builtinListName(list.listType) ?? list.listId;
+  const name = asString(list.listName) ?? asString(builtinListName(list.listType));
+  return name ?? list.listId;
 }
 
 export function listActiveCount(list: ListV2): number | undefined {
