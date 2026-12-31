@@ -229,8 +229,8 @@ describe("alexa_list_remove_item", () => {
     expect(deleted).toEqual(["i-1", "i-2"]);
   });
 
-  it("refuses to match a list at the 200 item scan limit", async () => {
-    const items = Array.from({ length: 200 }, (_, index) => ({
+  it("refuses to match a list at the 100 item scan limit", async () => {
+    const items = Array.from({ length: 100 }, (_, index) => ({
       itemId: `i-${index}`,
       itemName: `item-${index}`,
       version: 1,
@@ -243,7 +243,7 @@ describe("alexa_list_remove_item", () => {
     });
     expect(result.isError).toBe(true);
     expect(textOf(result)).toBe(
-      'List "grocery" has 200 or more items; matching covers only the first 200. Change this list in the Alexa app.',
+      'List "grocery" has 100 or more items; matching covers only the first 100. Change this list in the Alexa app.',
     );
     expect(list.deleted).toEqual([]);
   });
@@ -362,8 +362,8 @@ describe("alexa_list_update_item", () => {
     expect(list.items[0].itemStatus).toBe("COMPLETE");
   });
 
-  it("refuses to match a list at the 200 item scan limit", async () => {
-    const items = Array.from({ length: 200 }, (_, index) => ({
+  it("refuses to match a list at the 100 item scan limit", async () => {
+    const items = Array.from({ length: 100 }, (_, index) => ({
       itemId: `i-${index}`,
       itemName: `item-${index}`,
       version: 1,
@@ -377,7 +377,7 @@ describe("alexa_list_update_item", () => {
     });
     expect(result.isError).toBe(true);
     expect(textOf(result)).toBe(
-      'List "grocery" has 200 or more items; matching covers only the first 200. Change this list in the Alexa app.',
+      'List "grocery" has 100 or more items; matching covers only the first 100. Change this list in the Alexa app.',
     );
     expect(list.updated).toEqual([]);
   });
