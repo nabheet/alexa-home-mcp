@@ -27,7 +27,7 @@ saving it. Pin the version you reviewed, and change the pin to upgrade.
   "mcpServers": {
     "alexa": {
       "command": "npx",
-      "args": ["--prefer-offline", "-y", "alexa-home-mcp@0.0.4", "serve"]
+      "args": ["--prefer-offline", "-y", "alexa-home-mcp@0.0.5", "serve"]
     }
   }
 }
@@ -36,7 +36,7 @@ saving it. Pin the version you reviewed, and change the pin to upgrade.
 Then sign in once. This starts a login proxy on `127.0.0.1:3457`:
 
 ```bash
-npx --prefer-offline -y alexa-home-mcp@0.0.4 auth
+npx --prefer-offline -y alexa-home-mcp@0.0.5 auth
 ```
 
 The command prints a URL. Open it in a browser on this machine, sign in to
