@@ -43,5 +43,8 @@
     "markdownlint-cli2": "^0.25.0",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "katex": "^0.19.6"
   }
 }
