@@ -46,7 +46,7 @@ browser on this machine instead; the proxy listens on `127.0.0.1` only. Any
 program on this machine can reach that port while sign-in runs, so run it on a
 machine you trust and press Ctrl-C to cancel a sign-in that hangs.
 
-After the client restarts, it should list 16 `alexa_*` tools.
+After the client restarts, it should list 18 `alexa_*` tools.
 
 The session is stored in `~/.config/alexa-home-mcp/session.json` (mode 0600)
 with the previous copy kept as `session.json.bak` (also mode 0600). Both hold
@@ -87,11 +87,15 @@ names. Output is compact plain text, capped at 4000 characters per response.
 | `alexa_echo_set_dnd`       | write  | Enable or disable Do Not Disturb on an Echo           |
 | `alexa_routines_run`       | write  | Run a routine matched by exact name or automationId   |
 | `alexa_list_add_item`      | write  | Add an item to a list matched by exact name or listId |
+| `alexa_list_remove_item`   | delete | Remove active items by name (case-insensitive)        |
+| `alexa_list_update_item`   | write  | Rename or set an item complete or active              |
 | `alexa_voice_announce`     | write  | Play a spoken announcement on a named Echo            |
 | `alexa_voice_speak_ssml`   | write  | Speak SSML (Speech Synthesis Markup Language)         |
 | `alexa_voice_text_command` | write  | Send a spoken-style command to an Echo                |
 
-No tool deletes devices, groups, routines, or lists.
+No tool deletes devices, groups, routines, or lists. `alexa_list_remove_item`
+removes individual list items and is marked destructive; `alexa_list_update_item`
+renames an item or marks it complete or active.
 `alexa_voice_text_command` sends free text to Alexa, so it can do anything a
 spoken request can. `alexa_routines_run` runs a named routine resolved on the
 server. With `device` omitted it runs on the first online Echo, else the first
