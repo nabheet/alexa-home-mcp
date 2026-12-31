@@ -1,0 +1,606 @@
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import type { CallToolResult, ToolAnnotations } from "@modelcontextprotocol/sdk/types.js";
+import type { AutomationRoutine, DeviceInfo } from "alexa-remote2";
+import { z } from "zod";
+import { AlexaClient } from "./alexa-client.ts";
+import { sanitizeErrorMessage } from "./errors.ts";
+import {
+  asRecord,
+  asString,
+  capText,
+  describeRoutineActions,
+  describeStateEntry,
+  describeStateError,
+  describeTrigger,
+  extractGroupList,
+  extractGroupMembers,
+  formatValue,
+  listActiveCount,
+  listDisplayName,
+  summarizeSmartHomeDevice,
+} from "./format.ts";
+import type { Settings } from "./settings.ts";
+import { VERSION } from "./version.ts";
+
+const READ_ONLY_ANNOTATIONS: ToolAnnotations = { readOnlyHint: true };
+const WRITE_ANNOTATIONS: ToolAnnotations = { readOnlyHint: false, destructiveHint: false };
+
+async function runTool<Args>(
+  args: Args,
+  run: (args: Args) => Promise<string>,
+): Promise<CallToolResult> {
+  try {
+    const text = await run(args);
+    return { content: [{ type: "text", text: capText(text) }] };
+  } catch (error) {
+    return { isError: true, content: [{ type: "text", text: sanitizeErrorMessage(error) }] };
+  }
+}
+
+function echoLabel(device: DeviceInfo): string {
+  return asString(device.accountName) ?? asString(device.serialNumber) ?? "(unnamed Echo)";
+}
+
+function parseTime(value: string | number, label: string): number {
+  if (typeof value === "number") {
+    if (!Number.isFinite(value) || value <= 0) {
+      throw new Error(`${label} must be a positive Unix time in milliseconds.`);
+    }
+    return value;
+  }
+  const trimmed = value.trim();
+  if (trimmed === "") {
+    throw new Error(`${label} must not be empty.`);
+  }
+  if (/^\d+$/.test(trimmed)) {
+    return Number(trimmed);
+  }
+  const parsed = Date.parse(trimmed);
+  if (Number.isNaN(parsed)) {
+    throw new Error(`Invalid ${label} "${value}". Use ISO 8601 or a Unix time in milliseconds.`);
+  }
+  return parsed;
+}
+
+export function createServer(
+  settings: Settings,
+  client: AlexaClient = new AlexaClient(settings),
+): McpServer {
+  const server = new McpServer({ name: "alexa-home-mcp", version: VERSION });
+
+  server.registerTool(
+    "alexa_echo_list_devices",
+    {
+      title: "List Echo devices",
+      description:
+        "List the Amazon Echo devices on the account with name, serial number, model, and online state.",
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    async () =>
+      runTool(undefined, async () => {
+        const devices = await client.getDevices();
+        if (devices.length === 0) {
+          return "No Echo devices found.";
+        }
+        const lines = devices
+          .slice()
+          .sort((a, b) => (a.accountName ?? "").localeCompare(b.accountName ?? ""))
+          .map((device) => {
+            const model =
+              asString(device.deviceTypeFriendlyName) ?? asString(device.deviceType) ?? "unknown";
+            return `${asString(device.accountName) ?? "(unnamed)"} | serial=${device.serialNumber} | model=${model} | ${device.online ? "online" : "offline"}`;
+          });
+        return lines.join("\n");
+      }),
+  );
+
+  server.registerTool(
+    "alexa_echo_read_volumes",
+    {
+      title: "Read Echo volumes",
+      description: "Read the speaker volume, mute state, and alert volume of each Echo device.",
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    async () =>
+      runTool(undefined, async () => {
+        const devices = await client.getDevices();
+        const volumes = await client.getVolumes();
+        if (volumes.length === 0) {
+          return "No device volumes found.";
+        }
+        const names = new Map<string, string>();
+        for (const device of devices) {
+          names.set(device.serialNumber, asString(device.accountName) ?? device.serialNumber);
+        }
+        const lines = volumes.map((entry) => {
+          const name = names.get(entry.dsn) ?? entry.dsn;
+          const muted = entry.speakerMuted ? " | muted" : "";
+          const alert =
+            typeof entry.alertVolume === "number" ? ` | alert volume=${entry.alertVolume}%` : "";
+          return `${name} | serial=${entry.dsn} | volume=${entry.speakerVolume}%${muted}${alert}`;
+        });
+        return lines.join("\n");
+      }),
+  );
+
+  server.registerTool(
+    "alexa_home_list_devices",
+    {
+      title: "List smart home devices",
+      description:
+        "List smart home devices Alexa controls, with appliance and endpoint IDs, category, manufacturer, and enabled state. Optional text filter and limit.",
+      inputSchema: {
+        filter: z.string().optional().describe("Case-insensitive text filter over name and IDs"),
+        limit: z.number().int().min(1).max(500).optional().describe("Maximum devices to return"),
+      },
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    async (args) =>
+      runTool(args, async (input) => {
+        const items = await client.getSmartHomeDevices();
+        const summaries = items.map(summarizeSmartHomeDevice);
+        const filter = asString(input.filter)?.toLowerCase();
+        const filtered = filter
+          ? summaries.filter((summary) =>
+              [
+                summary.name,
+                summary.applianceId,
+                summary.endpointId,
+                summary.category,
+                summary.manufacturer,
+              ]
+                .join(" ")
+                .toLowerCase()
+                .includes(filter),
+            )
+          : summaries;
+        if (filtered.length === 0) {
+          return filter
+            ? `No smart home devices matched "${input.filter}".`
+            : "No smart home devices found.";
+        }
+        const limit = input.limit ?? 50;
+        const shown = filtered.slice(0, limit);
+        const lines = shown.map((summary) => {
+          const enabled =
+            summary.enabled === undefined
+              ? "state unknown"
+              : summary.enabled
+                ? "enabled"
+                : "disabled";
+          return `${summary.name} | applianceId=${summary.applianceId || "-"} | endpointId=${summary.endpointId || "-"} | category=${summary.category} | manufacturer=${summary.manufacturer} | ${enabled}`;
+        });
+        if (filtered.length > shown.length) {
+          lines.push(`... ${filtered.length - shown.length} more (raise limit to see them)`);
+        }
+        return lines.join("\n");
+      }),
+  );
+
+  server.registerTool(
+    "alexa_home_read_state",
+    {
+      title: "Read smart home device state",
+      description:
+        "Read the current state (power, brightness, temperature, and other properties) of smart home devices by ID. Choose APPLIANCE or ENTITY to match the ID type.",
+      inputSchema: {
+        ids: z.array(z.string().min(1)).min(1).max(50).describe("Entity or appliance IDs to query"),
+        entityType: z
+          .enum(["APPLIANCE", "ENTITY", "GROUP"])
+          .optional()
+          .describe("Entity type for the IDs; defaults to APPLIANCE"),
+      },
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    async (args) =>
+      runTool(args, async (input) => {
+        const entityType = input.entityType ?? "APPLIANCE";
+        const response = await client.queryState(input.ids, entityType);
+        const record = asRecord(response);
+        const states = Array.isArray(response)
+          ? response
+          : Array.isArray(record.deviceStates)
+            ? record.deviceStates
+            : [];
+        const errors = Array.isArray(record.errors) ? record.errors : [];
+        const lines = [
+          ...states.map(describeStateEntry),
+          ...errors.map((entry) => `error: ${describeStateError(entry)}`),
+        ];
+        if (lines.length === 0) {
+          return "No state returned.";
+        }
+        return `Entity type: ${entityType}\n${lines.join("\n")}`;
+      }),
+  );
+
+  server.registerTool(
+    "alexa_home_list_groups",
+    {
+      title: "List smart home groups",
+      description: "List smart home groups with their member devices.",
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    async () =>
+      runTool(undefined, async () => {
+        const result = await client.getSmartHomeGroups();
+        const groups = extractGroupList(result);
+        if (groups.length === 0) {
+          return "No smart home groups found.";
+        }
+        const nameById = new Map<string, string>();
+        try {
+          for (const item of await client.getSmartHomeDevices()) {
+            const summary = summarizeSmartHomeDevice(item);
+            if (summary.applianceId) {
+              nameById.set(summary.applianceId, summary.name);
+            }
+            if (summary.endpointId) {
+              nameById.set(summary.endpointId, summary.name);
+            }
+          }
+        } catch {
+          // Group listing still works with raw member IDs.
+        }
+        const lines = groups.map((group) => {
+          const record = asRecord(group);
+          const name =
+            asString(record.friendlyName) ??
+            asString(record.name) ??
+            asString(record.groupName) ??
+            asString(record.groupId) ??
+            asString(record.applianceId) ??
+            "(unnamed)";
+          const id =
+            asString(record.groupId) ??
+            asString(record.applianceId) ??
+            asString(record.id) ??
+            asString(record.endpointId) ??
+            "";
+          const members = extractGroupMembers(group).map((member) => {
+            if (typeof member === "string") {
+              return nameById.get(member) ?? member;
+            }
+            const entry = asRecord(member);
+            const memberId =
+              asString(entry.applianceId) ??
+              asString(entry.entityId) ??
+              asString(entry.id) ??
+              asString(entry.endpointId) ??
+              "";
+            return (
+              asString(entry.friendlyName) ??
+              asString(entry.name) ??
+              (memberId ? nameById.get(memberId) : undefined) ??
+              memberId ??
+              "(unknown member)"
+            );
+          });
+          return `${name}${id ? ` (${id})` : ""}: ${members.length ? members.join(", ") : "no members"}`;
+        });
+        return lines.join("\n");
+      }),
+  );
+
+  server.registerTool(
+    "alexa_routines_list",
+    {
+      title: "List routines",
+      description: "List Alexa routines with their automationId, status, triggers, and actions.",
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    async () =>
+      runTool(undefined, async () => {
+        const routines = await client.getRoutines();
+        if (routines.length === 0) {
+          return "No routines found.";
+        }
+        const shown = routines.slice(0, 50);
+        const lines = shown.map((routine) => {
+          const name = asString(routine.name) ?? "(unnamed)";
+          const triggers = Array.isArray(routine.triggers) ? routine.triggers : [];
+          const triggerText = triggers.length ? triggers.map(describeTrigger).join("; ") : "none";
+          return `${name} | automationId=${routine.automationId} | status=${asString(routine.status) ?? "unknown"} | triggers: ${triggerText} | actions: ${describeRoutineActions(routine.sequence)}`;
+        });
+        if (routines.length > shown.length) {
+          lines.push(`... ${routines.length - shown.length} more routines`);
+        }
+        return lines.join("\n");
+      }),
+  );
+
+  server.registerTool(
+    "alexa_lists_list",
+    {
+      title: "List Alexa lists",
+      description:
+        "List the Alexa shopping, to-do, and custom lists with their IDs and active item counts.",
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    async () =>
+      runTool(undefined, async () => {
+        const lists = await client.getLists();
+        if (lists.length === 0) {
+          return "No lists found.";
+        }
+        const lines = lists.map((list) => {
+          const count = listActiveCount(list);
+          return `${listDisplayName(list)} | listId=${list.listId} | type=${asString(list.listType) ?? "unknown"} | active items=${count ?? "unknown"}`;
+        });
+        return lines.join("\n");
+      }),
+  );
+
+  server.registerTool(
+    "alexa_list_read_items",
+    {
+      title: "Read list items",
+      description: "Read the items of an Alexa list. The list is matched by exact name or ID.",
+      inputSchema: {
+        list: z.string().min(1).describe("Exact list name or listId"),
+        limit: z.number().int().min(1).max(200).optional().describe("Maximum items to return"),
+      },
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    async (args) =>
+      runTool(args, async (input) => {
+        const list = await client.resolveList(input.list);
+        const limit = input.limit ?? 50;
+        const items = await client.getListItems(list.listId, limit);
+        const name = listDisplayName(list);
+        if (items.length === 0) {
+          return `${name}: no items.`;
+        }
+        const shown = items.slice(0, limit);
+        const lines = shown.map((item) => {
+          const check = item.itemStatus === "COMPLETE" ? "[x]" : "[ ]";
+          const quantity =
+            item.quantity !== null && item.quantity !== undefined && item.quantity !== ""
+              ? ` (qty ${formatValue(item.quantity)})`
+              : "";
+          const note = asString(item.note);
+          return `${check} ${asString(item.itemName) ?? "(unnamed item)"}${quantity}${note ? ` — ${note}` : ""}`;
+        });
+        if (items.length > shown.length) {
+          lines.push(`... ${items.length - shown.length} more items`);
+        }
+        return `${name} (${items.length} item${items.length === 1 ? "" : "s"}):\n${lines.join("\n")}`;
+      }),
+  );
+
+  server.registerTool(
+    "alexa_voice_history",
+    {
+      title: "Read voice history",
+      description:
+        "Read Alexa voice history for a time window, optionally filtered to one Echo device. Times accept ISO 8601 or Unix milliseconds; defaults to the last 24 hours.",
+      inputSchema: {
+        start: z
+          .union([z.string(), z.number()])
+          .optional()
+          .describe("Start of the window (ISO 8601 or Unix milliseconds)"),
+        end: z
+          .union([z.string(), z.number()])
+          .optional()
+          .describe("End of the window (ISO 8601 or Unix milliseconds)"),
+        device: z.string().min(1).optional().describe("Exact Echo name or serial number"),
+        limit: z.number().int().min(1).max(100).optional().describe("Maximum entries to return"),
+      },
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    async (args) =>
+      runTool(args, async (input) => {
+        const now = Date.now();
+        const end = input.end !== undefined ? parseTime(input.end, "end") : now;
+        const start =
+          input.start !== undefined ? parseTime(input.start, "start") : end - 86_400_000;
+        if (start >= end) {
+          throw new Error("start must be before end.");
+        }
+        let serial: string | undefined;
+        let deviceName: string | undefined;
+        if (input.device) {
+          const echo = await client.resolveEcho(input.device);
+          serial = echo.serialNumber;
+          deviceName = asString(echo.accountName);
+        }
+        let entries = await client.getHistory({ startTime: start, endTime: end });
+        if (serial) {
+          const wantedName = deviceName?.toLowerCase();
+          entries = entries.filter(
+            (entry) =>
+              entry.deviceSerialNumber === serial ||
+              (wantedName !== undefined && entry.name?.trim().toLowerCase() === wantedName),
+          );
+        }
+        const limit = input.limit ?? 20;
+        const shown = entries.slice(0, limit);
+        if (shown.length === 0) {
+          return "No voice history entries found for that window.";
+        }
+        const lines = shown.map((entry) => {
+          const rawTimestamp = entry.data?.timestamp ?? entry.creationTimestamp;
+          let timestamp = "unknown time";
+          if (typeof rawTimestamp === "number") {
+            const date = new Date(rawTimestamp);
+            if (!Number.isNaN(date.getTime())) {
+              timestamp = date.toISOString();
+            }
+          }
+          const device =
+            asString(entry.name) ?? asString(entry.deviceSerialNumber) ?? "unknown device";
+          const said = asString(entry.description?.summary) ?? "(no speech)";
+          const reply = asString(entry.alexaResponse);
+          return `${timestamp} | ${device} | "${said}"${reply ? ` -> ${reply}` : ""}`;
+        });
+        if (entries.length > shown.length) {
+          lines.push(`... ${entries.length - shown.length} more entries`);
+        }
+        return lines.join("\n");
+      }),
+  );
+
+  if (!settings.readOnly) {
+    server.registerTool(
+      "alexa_echo_set_volume",
+      {
+        title: "Set Echo volume",
+        description: "Set the speaker volume of an Echo device by exact name or serial number.",
+        inputSchema: {
+          device: z.string().min(1).describe("Exact Echo name or serial number"),
+          volume: z.number().int().min(0).max(100).describe("Volume level from 0 to 100"),
+        },
+        annotations: WRITE_ANNOTATIONS,
+      },
+      async (args) =>
+        runTool(args, async (input) => {
+          const echo = await client.resolveEcho(input.device);
+          await client.setVolume(echo, input.volume);
+          return `Set volume on ${echoLabel(echo)} to ${input.volume}%.`;
+        }),
+    );
+
+    server.registerTool(
+      "alexa_echo_set_dnd",
+      {
+        title: "Set Do Not Disturb",
+        description:
+          "Enable or disable Do Not Disturb on an Echo device by exact name or serial number.",
+        inputSchema: {
+          device: z.string().min(1).describe("Exact Echo name or serial number"),
+          enabled: z.boolean().describe("True to enable Do Not Disturb"),
+        },
+        annotations: WRITE_ANNOTATIONS,
+      },
+      async (args) =>
+        runTool(args, async (input) => {
+          const echo = await client.resolveEcho(input.device);
+          await client.setDoNotDisturb(echo, input.enabled);
+          return `Do Not Disturb ${input.enabled ? "enabled" : "disabled"} on ${echoLabel(echo)}.`;
+        }),
+    );
+
+    server.registerTool(
+      "alexa_routines_run",
+      {
+        title: "Run a routine",
+        description:
+          "Run an Alexa routine matched by exact routine name or automationId. The routine is resolved on the server.",
+        inputSchema: {
+          routine: z.string().min(1).describe("Exact routine name or automationId"),
+          device: z
+            .string()
+            .min(1)
+            .optional()
+            .describe("Echo name or serial to run from; defaults to the first Echo on the account"),
+        },
+        annotations: WRITE_ANNOTATIONS,
+      },
+      async (args) =>
+        runTool(args, async (input) => {
+          const routine = await client.resolveRoutine(input.routine);
+          const echo = await pickEcho(client, input.device);
+          await client.runRoutine(routine, echo);
+          return `Ran routine "${runtimeName(routine)}" on ${echoLabel(echo)}.`;
+        }),
+    );
+
+    server.registerTool(
+      "alexa_list_add_item",
+      {
+        title: "Add a list item",
+        description: "Add an item to an Alexa list matched by exact list name or listId.",
+        inputSchema: {
+          list: z.string().min(1).describe("Exact list name or listId"),
+          item: z.string().trim().min(1).max(500).describe("Text of the item to add"),
+        },
+        annotations: WRITE_ANNOTATIONS,
+      },
+      async (args) =>
+        runTool(args, async (input) => {
+          const list = await client.resolveList(input.list);
+          await client.addListItem(list.listId, input.item);
+          return `Added "${input.item}" to ${listDisplayName(list)}.`;
+        }),
+    );
+
+    server.registerTool(
+      "alexa_voice_announce",
+      {
+        title: "Announce on an Echo",
+        description: "Play a spoken announcement on an Echo device by exact name or serial number.",
+        inputSchema: {
+          device: z.string().min(1).describe("Exact Echo name or serial number"),
+          message: z.string().trim().min(1).max(2000).describe("Text to announce"),
+        },
+        annotations: WRITE_ANNOTATIONS,
+      },
+      async (args) =>
+        runTool(args, async (input) => {
+          const echo = await client.resolveEcho(input.device);
+          await client.sendSequence(echo, "announcement", input.message);
+          return `Announced on ${echoLabel(echo)}.`;
+        }),
+    );
+
+    server.registerTool(
+      "alexa_voice_speak_ssml",
+      {
+        title: "Speak Speech Synthesis Markup Language (SSML) on an Echo",
+        description:
+          "Speak a Speech Synthesis Markup Language (SSML) document on an Echo device by exact name or serial number. The SSML must start with <speak>.",
+        inputSchema: {
+          device: z.string().min(1).describe("Exact Echo name or serial number"),
+          ssml: z.string().trim().min(1).max(4000).describe("SSML text starting with <speak>"),
+        },
+        annotations: WRITE_ANNOTATIONS,
+      },
+      async (args) =>
+        runTool(args, async (input) => {
+          if (!input.ssml.startsWith("<speak>")) {
+            throw new Error("SSML must start with <speak>.");
+          }
+          const echo = await client.resolveEcho(input.device);
+          await client.sendSequence(echo, "ssml", input.ssml);
+          return `Spoke SSML on ${echoLabel(echo)}.`;
+        }),
+    );
+
+    server.registerTool(
+      "alexa_voice_text_command",
+      {
+        title: "Send a spoken-style command",
+        description:
+          'Send a spoken-style text command to an Echo device by exact name or serial number, such as "turn on the kitchen lights".',
+        inputSchema: {
+          device: z.string().min(1).describe("Exact Echo name or serial number"),
+          text: z.string().trim().min(1).max(2000).describe("Command text as spoken to Alexa"),
+        },
+        annotations: WRITE_ANNOTATIONS,
+      },
+      async (args) =>
+        runTool(args, async (input) => {
+          const echo = await client.resolveEcho(input.device);
+          await client.sendSequence(echo, "textCommand", input.text);
+          return `Sent command to ${echoLabel(echo)}.`;
+        }),
+    );
+  }
+
+  return server;
+}
+
+async function pickEcho(client: AlexaClient, device: string | undefined): Promise<DeviceInfo> {
+  if (device) {
+    return client.resolveEcho(device);
+  }
+  const devices = await client.getDevices();
+  if (devices.length === 0) {
+    throw new Error("No Echo devices found on the account.");
+  }
+  return devices[0];
+}
+
+function runtimeName(routine: AutomationRoutine): string {
+  return asString(routine.name) ?? routine.automationId;
+}
